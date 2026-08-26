@@ -1,87 +1,57 @@
 /* ==========================================================================
-   Mutare Vending-Sites GIS — Application Logic
-   --------------------------------------------------------------------------
-   This script:
-     1. Initialises a Leaflet map centred on Mutare, Zimbabwe.
-     2. Loads three public/legal basemaps (Hybrid, Satellite, Terrain).
-     3. Fetches SAMPLE point data from data.json.
-     4. Renders points as markers colour-coded by status.
-     5. Wires up search, category filter, status filter, and layer toggle.
-     6. Populates the dashboard (totals, per-category counts).
-
-   IMPORTANT: This dataset is fictional/demonstration data — see data.json
-   for the disclaimer. Do not replace with real personal data without
-   review by the appropriate institutional/ethics authority.
+   Mutare Vending-Sites GIS — Enhanced Application Logic
+   Features: improved filtering, smooth interactions, better UX
    ========================================================================== */
 
 // ---------------------------------------------------------------------------
 // 1. MAP INITIALISATION
 // ---------------------------------------------------------------------------
 
-// Approximate centre of Mutare, Zimbabwe
 const MUTARE_CENTER = [-18.9707, 32.6709];
 const DEFAULT_ZOOM = 13;
 
 const map = L.map("map", {
   center: MUTARE_CENTER,
   zoom: DEFAULT_ZOOM,
-  zoomControl: false // we add it manually below, positioned top-right
+  zoomControl: false
 });
 
-// Zoom controls (top-right, out of the way of the layer switcher)
 L.control.zoom({ position: "topright" }).addTo(map);
-
-// Scale bar (bottom-left), metric units appropriate for a Zimbabwean audience
 L.control.scale({ position: "bottomleft", metric: true, imperial: false }).addTo(map);
 
 // ---------------------------------------------------------------------------
 // 2. BASEMAPS
-//    All tile sources below are public services that do not require an API
-//    key. Google tile endpoints are intentionally NOT used, per assignment
-//    requirements. Each layer is clearly labelled in the layer switcher.
 // ---------------------------------------------------------------------------
 
-// -- Satellite: Esri World Imagery (free, public, no key required)
 const satelliteLayer = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   {
-    attribution:
-      "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    attribution: "Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics",
     maxZoom: 19
   }
 );
 
-// -- Hybrid: Esri World Imagery + Esri Reference labels/boundaries overlay,
-//    combined into a single Leaflet layer group so it behaves as one basemap
-//    option in the layer switcher.
 const hybridImagery = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-  {
-    attribution: "Tiles &copy; Esri &mdash; World Imagery",
-    maxZoom: 19
-  }
+  { attribution: "Imagery &copy; Esri", maxZoom: 19 }
 );
+
 const hybridLabels = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-  {
-    attribution: "Labels &copy; Esri &mdash; World Boundaries and Places",
-    maxZoom: 19
-  }
+  { attribution: "Labels &copy; Esri", maxZoom: 19 }
 );
+
 const hybridLayer = L.layerGroup([hybridImagery, hybridLabels]);
 
-// -- Terrain: OpenTopoMap (free, public, no key required, OSM-derived)
 const terrainLayer = L.tileLayer(
   "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
   {
-    attribution:
-      "Map data: &copy; OpenStreetMap contributors, SRTM &mdash; Style: &copy; OpenTopoMap (CC-BY-SA)",
+    attribution: "Map data: &copy; OpenStreetMap contributors — Style: &copy; OpenTopoMap (CC-BY-SA)",
     maxZoom: 17,
     subdomains: "abc"
   }
 );
 
-// Default basemap on load
 hybridLayer.addTo(map);
 
 const baseMaps = {
@@ -94,28 +64,32 @@ const baseMaps = {
 // 3. VENDING POINTS LAYER
 // ---------------------------------------------------------------------------
 
-// Layer group that holds all vending-site markers; toggled by the
-// "Show vending site points" checkbox and the layer control.
 const vendingLayer = L.layerGroup().addTo(map);
 
-// Colour per status — mirrors the legend in the sidebar
 const STATUS_COLORS = {
   "Active": "#e63946",
   "Under Notice": "#f4a261",
   "Removed": "#6c757d"
 };
 
-// Full dataset (kept in memory once loaded) and the currently applied filters
-let allSites = [];
-let markerById = {}; // site_id -> Leaflet marker, for quick lookup during filtering
+const STATUS_ICONS = {
+  "Active": "fa-circle",
+  "Under Notice": "fa-clock",
+  "Removed": "fa-check"
+};
 
-// Overlay object added to the layer control once data has loaded, so users
-// can also toggle the vending layer from the standard Leaflet control.
+let allSites = [];
+let markerById = {};
 let overlayMaps = {};
 let layerControl = null;
+let currentFilters = {
+  search: '',
+  category: 'all',
+  status: 'all'
+};
 
 // ---------------------------------------------------------------------------
-// 4. CREATE A MARKER FOR A SINGLE SITE
+// 4. CREATE MARKER
 // ---------------------------------------------------------------------------
 
 function createMarker(site) {
@@ -125,30 +99,35 @@ function createMarker(site) {
     radius: 8,
     fillColor: color,
     color: "#1f2724",
-    weight: 1,
+    weight: 1.2,
     opacity: 0.9,
-    fillOpacity: 0.85
+    fillOpacity: 0.85,
+    className: 'vending-marker'
   });
 
-  // Popup shows ONLY non-personal, site-level information, per the
-  // assignment's privacy requirement.
   const popupHtml = `
     <div class="popup-title">${escapeHtml(site.site_name)}</div>
-    <div class="popup-row"><strong>Site ID:</strong> ${escapeHtml(site.site_id)}</div>
-    <div class="popup-row"><strong>Category:</strong> ${escapeHtml(site.vending_category)}</div>
-    <div class="popup-row"><strong>Observed:</strong> ${escapeHtml(site.observation_date)}</div>
-    <div class="popup-row"><strong>Location:</strong> ${escapeHtml(site.location_description)}</div>
-    <div class="popup-row">
-      <strong>Status:</strong>
-      <span class="status-pill" style="background:${color};">${escapeHtml(site.status)}</span>
-    </div>
+    <div class="popup-row"><strong>ID</strong> ${escapeHtml(site.site_id)}</div>
+    <div class="popup-row"><strong>Category</strong> ${escapeHtml(site.vending_category)}</div>
+    <div class="popup-row"><strong>Observed</strong> ${escapeHtml(site.observation_date)}</div>
+    <div class="popup-row"><strong>Location</strong> ${escapeHtml(site.location_description)}</div>
+    <div class="popup-row"><strong>Status</strong> <span class="status-pill" style="background:${color};">${escapeHtml(site.status)}</span></div>
   `;
+
   marker.bindPopup(popupHtml);
+
+  // Add hover effect
+  marker.on('mouseover', function() {
+    this.setStyle({ radius: 12, weight: 2 });
+  });
+
+  marker.on('mouseout', function() {
+    this.setStyle({ radius: 8, weight: 1.2 });
+  });
 
   return marker;
 }
 
-// Basic HTML-escaping helper so dataset text can never break the popup markup
 function escapeHtml(str) {
   if (str === undefined || str === null) return "";
   return String(str)
@@ -159,16 +138,15 @@ function escapeHtml(str) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. LOAD DATA FROM data.json
+// 5. LOAD DATA
 // ---------------------------------------------------------------------------
 
 const resultsCountEl = document.getElementById("resultsCount");
+const headerTotalEl = document.getElementById("headerTotal");
 
 fetch("data.json")
   .then((response) => {
-    if (!response.ok) {
-      throw new Error(`Failed to load data.json (HTTP ${response.status})`);
-    }
+    if (!response.ok) throw new Error(`Failed to load data.json (HTTP ${response.status})`);
     return response.json();
   })
   .then((data) => {
@@ -178,11 +156,13 @@ fetch("data.json")
     updateDashboardStats(allSites);
     fitMapToPoints(allSites);
     setupLayerControl();
-    resultsCountEl.textContent = `Showing ${allSites.length} of ${allSites.length} sites`;
+    applyFilters();
+    resultsCountEl.innerHTML = `<i class="fas fa-map-pin"></i> Showing ${allSites.length} of ${allSites.length} sites`;
+    headerTotalEl.textContent = allSites.length;
   })
   .catch((err) => {
     console.error(err);
-    resultsCountEl.textContent = "Error loading data.json — see console for details";
+    resultsCountEl.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Error loading data — see console`;
   });
 
 function initialiseMarkers(sites) {
@@ -196,7 +176,7 @@ function initialiseMarkers(sites) {
 function fitMapToPoints(sites) {
   if (!sites.length) return;
   const bounds = L.latLngBounds(sites.map((s) => [s.latitude, s.longitude]));
-  map.fitBounds(bounds, { padding: [40, 40] });
+  map.fitBounds(bounds, { padding: [50, 50] });
 }
 
 function setupLayerControl() {
@@ -205,12 +185,24 @@ function setupLayerControl() {
 }
 
 // ---------------------------------------------------------------------------
-// 6. DASHBOARD — TOTALS AND CATEGORY BREAKDOWN
+// 6. DASHBOARD — STATS
 // ---------------------------------------------------------------------------
 
 function updateDashboardStats(sites) {
+  // Total
   document.getElementById("totalSites").textContent = sites.length;
 
+  // Status counts
+  const statusCounts = { "Active": 0, "Under Notice": 0, "Removed": 0 };
+  sites.forEach(s => {
+    if (statusCounts[s.status] !== undefined) statusCounts[s.status]++;
+  });
+
+  document.getElementById("activeCount").textContent = statusCounts["Active"] || 0;
+  document.getElementById("noticeCount").textContent = statusCounts["Under Notice"] || 0;
+  document.getElementById("removedCount").textContent = statusCounts["Removed"] || 0;
+
+  // Category breakdown
   const counts = {};
   sites.forEach((s) => {
     counts[s.vending_category] = (counts[s.vending_category] || 0) + 1;
@@ -219,18 +211,23 @@ function updateDashboardStats(sites) {
   const container = document.getElementById("categoryStats");
   container.innerHTML = "";
 
-  Object.keys(counts)
-    .sort()
-    .forEach((category) => {
-      const row = document.createElement("div");
-      row.className = "category-row";
-      row.innerHTML = `<span>${escapeHtml(category)}</span><span class="count">${counts[category]}</span>`;
-      container.appendChild(row);
-    });
+  const sortedCategories = Object.keys(counts).sort();
+
+  if (sortedCategories.length === 0) {
+    container.innerHTML = `<div class="category-row"><span style="color: var(--color-text-muted);">No categories</span></div>`;
+    return;
+  }
+
+  sortedCategories.forEach((category) => {
+    const row = document.createElement("div");
+    row.className = "category-row";
+    row.innerHTML = `<span>${escapeHtml(category)}</span><span class="count">${counts[category]}</span>`;
+    container.appendChild(row);
+  });
 }
 
 // ---------------------------------------------------------------------------
-// 7. FILTER DROPDOWNS — POPULATE FROM DATA
+// 7. FILTER DROPDOWNS
 // ---------------------------------------------------------------------------
 
 function populateFilterOptions(sites) {
@@ -256,9 +253,6 @@ function populateFilterOptions(sites) {
 
 // ---------------------------------------------------------------------------
 // 8. SEARCH + FILTER LOGIC
-//    A single applyFilters() function re-evaluates every marker against the
-//    current search text, category filter, and status filter, so the three
-//    controls always compose correctly together.
 // ---------------------------------------------------------------------------
 
 const searchInput = document.getElementById("searchInput");
@@ -266,11 +260,14 @@ const categoryFilter = document.getElementById("categoryFilter");
 const statusFilter = document.getElementById("statusFilter");
 const resetBtn = document.getElementById("resetFilters");
 const togglePointsCheckbox = document.getElementById("toggleVendingPoints");
+const clearSearchBtn = document.getElementById("clearSearch");
 
 function applyFilters() {
   const query = searchInput.value.trim().toLowerCase();
   const category = categoryFilter.value;
   const status = statusFilter.value;
+
+  currentFilters = { search: query, category, status };
 
   let visibleCount = 0;
 
@@ -278,7 +275,8 @@ function applyFilters() {
     const matchesQuery =
       query === "" ||
       site.site_id.toLowerCase().includes(query) ||
-      site.site_name.toLowerCase().includes(query);
+      site.site_name.toLowerCase().includes(query) ||
+      site.location_description.toLowerCase().includes(query);
 
     const matchesCategory = category === "all" || site.vending_category === category;
     const matchesStatus = status === "all" || site.status === status;
@@ -293,37 +291,72 @@ function applyFilters() {
     }
   });
 
-  resultsCountEl.textContent = `Showing ${visibleCount} of ${allSites.length} sites`;
+  const total = allSites.length;
+  const resultText = visibleCount === total
+    ? `<i class="fas fa-map-pin"></i> Showing all ${total} sites`
+    : `<i class="fas fa-filter"></i> Showing ${visibleCount} of ${total} sites`;
+
+  resultsCountEl.innerHTML = resultText;
+  headerTotalEl.textContent = visibleCount;
+
+  // Show/hide clear search button
+  clearSearchBtn.classList.toggle('visible', query.length > 0);
 }
 
-searchInput.addEventListener("input", applyFilters);
+// Debounced search for performance
+let searchTimeout;
+
+searchInput.addEventListener("input", () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(applyFilters, 150);
+});
+
 categoryFilter.addEventListener("change", applyFilters);
 statusFilter.addEventListener("change", applyFilters);
 
+// Clear search
+clearSearchBtn.addEventListener("click", () => {
+  searchInput.value = "";
+  clearSearchBtn.classList.remove('visible');
+  applyFilters();
+  searchInput.focus();
+});
+
+// Reset all filters
 resetBtn.addEventListener("click", () => {
   searchInput.value = "";
   categoryFilter.value = "all";
   statusFilter.value = "all";
+  clearSearchBtn.classList.remove('visible');
   togglePointsCheckbox.checked = true;
-  map.addLayer(vendingLayer);
+
+  if (!map.hasLayer(vendingLayer)) {
+    map.addLayer(vendingLayer);
+  }
+
   applyFilters();
 });
 
-// ---------------------------------------------------------------------------
-// 9. SHOW / HIDE ALL VENDING POINTS
-// ---------------------------------------------------------------------------
-
+// Toggle vending points layer
 togglePointsCheckbox.addEventListener("change", () => {
   if (togglePointsCheckbox.checked) {
     map.addLayer(vendingLayer);
-    applyFilters(); // re-apply current filters when turning back on
+    applyFilters();
   } else {
     map.removeLayer(vendingLayer);
+    resultsCountEl.innerHTML = `<i class="fas fa-eye-slash"></i> Points hidden`;
+  }
+});
+
+// Keyboard shortcut: Escape to clear search
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.activeElement === searchInput) {
+    clearSearchBtn.click();
   }
 });
 
 // ---------------------------------------------------------------------------
-// 10. RESPONSIVE SIDEBAR TOGGLE (mobile)
+// 9. SIDEBAR TOGGLE
 // ---------------------------------------------------------------------------
 
 const sidebar = document.getElementById("sidebar");
@@ -332,4 +365,55 @@ const sidebarToggle = document.getElementById("sidebarToggle");
 sidebarToggle.addEventListener("click", () => {
   const isOpen = sidebar.classList.toggle("open");
   sidebarToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  sidebarToggle.innerHTML = isOpen ? '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>';
 });
+
+// Close sidebar on outside click (mobile)
+document.addEventListener("click", (e) => {
+  if (window.innerWidth <= 860) {
+    const isSidebar = sidebar.contains(e.target);
+    const isToggle = sidebarToggle.contains(e.target);
+
+    if (!isSidebar && !isToggle && sidebar.classList.contains("open")) {
+      sidebar.classList.remove("open");
+      sidebarToggle.setAttribute("aria-expanded", "false");
+      sidebarToggle.innerHTML = '<i class="fas fa-bars"></i>';
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 10. BANNER CLOSE
+// ---------------------------------------------------------------------------
+
+const bannerClose = document.getElementById("bannerClose");
+const sampleBanner = document.getElementById("sampleBanner");
+
+bannerClose.addEventListener("click", () => {
+  sampleBanner.style.display = "none";
+  // Recalculate app-body height
+  document.querySelector(".app-body").style.height =
+    `calc(100% - ${document.querySelector(".app-header").offsetHeight}px)`;
+});
+
+// ---------------------------------------------------------------------------
+// 11. RESPONSIVE RESIZE HANDLER
+// ---------------------------------------------------------------------------
+
+let resizeTimeout;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    map.invalidateSize();
+  }, 200);
+});
+
+// ---------------------------------------------------------------------------
+// 12. EXPOSE FOR DEBUGGING (optional)
+// ---------------------------------------------------------------------------
+
+if (window.DEV) {
+  window.__map = map;
+  window.__sites = allSites;
+  window.__markers = markerById;
+}
