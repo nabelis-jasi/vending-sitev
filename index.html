@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GIS Mapping of Illegal/Unauthorised Vending Sites — Mutare, Zimbabwe</title>
+
+<!-- Leaflet core CSS (loaded from public CDN) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+
+<!-- Application stylesheet -->
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============================================================
+       APP HEADER
+       ============================================================ -->
+  <header class="app-header">
+    <div class="header-title">
+      <h1>GIS Mapping of Illegal/Unauthorised Vending Sites</h1>
+      <p class="subtitle">Mutare, Zimbabwe &mdash; University GIS Practical Assignment</p>
+    </div>
+    <button id="sidebarToggle" class="sidebar-toggle" aria-label="Toggle dashboard" aria-expanded="true">
+      &#9776; Dashboard
+    </button>
+  </header>
+
+  <!-- Banner clearly stating the data is sample/demonstration data -->
+  <div class="sample-banner" id="sampleBanner">
+    ⚠ SAMPLE / DEMONSTRATION DATA — All point locations shown are fictional and created for academic
+    demonstration only. They do not represent real field observations or real individuals.
+  </div>
+
+  <div class="app-body">
+
+    <!-- ============================================================
+         SIDEBAR / DASHBOARD
+         ============================================================ -->
+    <aside class="sidebar" id="sidebar">
+
+      <section class="panel">
+        <h2>Project Summary</h2>
+        <p class="panel-note">
+          This academic prototype visualises the spatial distribution of observed illegal/unauthorised
+          vending activity across Mutare using sample point data. No personal information about any
+          vendor is stored or displayed.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Dataset Statistics</h2>
+        <div class="stat-box">
+          <span class="stat-number" id="totalSites">0</span>
+          <span class="stat-label">Total Mapped Sites</span>
+        </div>
+        <div id="categoryStats" class="category-stats">
+          <!-- Populated dynamically by script.js -->
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Search</h2>
+        <label for="searchInput" class="field-label">Search by Site ID or Name</label>
+        <input type="text" id="searchInput" class="text-input" placeholder="e.g. MUT-004 or 'Sakubva'">
+      </section>
+
+      <section class="panel">
+        <h2>Filters</h2>
+
+        <label for="categoryFilter" class="field-label">Vending Category</label>
+        <select id="categoryFilter" class="select-input">
+          <option value="all">All Categories</option>
+        </select>
+
+        <label for="statusFilter" class="field-label">Status</label>
+        <select id="statusFilter" class="select-input">
+          <option value="all">All Statuses</option>
+        </select>
+
+        <button id="resetFilters" class="btn-secondary">Reset Filters</button>
+      </section>
+
+      <section class="panel">
+        <h2>Layer Controls</h2>
+        <label class="checkbox-row">
+          <input type="checkbox" id="toggleVendingPoints" checked>
+          Show vending site points
+        </label>
+        <p class="panel-note">Use the layer icon on the map (top right) to switch between basemaps.</p>
+      </section>
+
+      <section class="panel legend-panel">
+        <h2>Legend</h2>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#e63946;"></span> Active
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#f4a261;"></span> Under Notice
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#6c757d;"></span> Removed
+        </div>
+      </section>
+
+      <footer class="sidebar-footer">
+        Built with Leaflet.js &middot; OpenStreetMap &amp; Esri basemaps &middot; Sample data only
+      </footer>
+
+    </aside>
+
+    <!-- ============================================================
+         MAP CONTAINER
+         ============================================================ -->
+    <main class="map-wrap">
+      <div id="map"></div>
+      <div id="resultsCount" class="results-count">Loading dataset&hellip;</div>
+    </main>
+
+  </div>
+
+  <!-- Leaflet core JS (loaded from public CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+
+  <!-- Application logic -->
+  <script src="script.js"></script>
+</body>
+</html>
