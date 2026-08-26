@@ -1,7 +1,7 @@
 {
   "metadata": {
     "dataset_title": "SAMPLE / DEMONSTRATION DATA — Illegal/Unauthorised Vending Sites, Mutare",
-    "disclaimer": "This dataset is entirely FICTIONAL and created for academic/practical demonstration purposes only.",
+    "disclaimer": "This dataset is entirely FICTIONAL and created for academic/practical demonstration purposes only. It does not represent real field observations, real vendors, or real enforcement records. No personally identifying information is included or should ever be added to this dataset.",
     "coordinate_system": "WGS84 (EPSG:4326)",
     "record_count": 20,
     "last_updated": "2026-08-01"
