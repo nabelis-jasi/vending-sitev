@@ -3,10 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GIS Mapping of Illegal/Unauthorised Vending Sites — Mutare, Zimbabwe</title>
+<title>GIS Mapping · Illegal Vending Sites · Mutare, Zimbabwe</title>
 
-<!-- Leaflet core CSS (loaded from public CDN) -->
+<!-- Leaflet core CSS -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+
+<!-- Google Fonts for refined typography -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+
+<!-- Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
 <!-- Application stylesheet -->
 <link rel="stylesheet" href="style.css" />
@@ -17,94 +25,163 @@
        APP HEADER
        ============================================================ -->
   <header class="app-header">
-    <div class="header-title">
-      <h1>GIS Mapping of Illegal/Unauthorised Vending Sites</h1>
-      <p class="subtitle">Mutare, Zimbabwe &mdash; University GIS Practical Assignment</p>
+    <div class="header-left">
+      <button id="sidebarToggle" class="sidebar-toggle" aria-label="Toggle dashboard" aria-expanded="true">
+        <i class="fas fa-bars"></i>
+      </button>
+      <div class="header-title">
+        <h1>
+          <i class="fas fa-map-marked-alt" style="color: #f4a261;"></i>
+          Mutare Vending Sites
+        </h1>
+        <p class="subtitle">GIS Mapping · Unauthorised Vending Activity · Sample Data</p>
+      </div>
     </div>
-    <button id="sidebarToggle" class="sidebar-toggle" aria-label="Toggle dashboard" aria-expanded="true">
-      &#9776; Dashboard
-    </button>
+    <div class="header-right">
+      <span class="header-badge">
+        <i class="fas fa-database"></i> <span id="headerTotal">0</span> sites
+      </span>
+    </div>
   </header>
 
-  <!-- Banner clearly stating the data is sample/demonstration data -->
+  <!-- ============================================================
+       SAMPLE DATA BANNER
+       ============================================================ -->
   <div class="sample-banner" id="sampleBanner">
-    ⚠ SAMPLE / DEMONSTRATION DATA — All point locations shown are fictional and created for academic
-    demonstration only. They do not represent real field observations or real individuals.
+    <i class="fas fa-exclamation-triangle"></i>
+    <span>SAMPLE / DEMONSTRATION DATA — All point locations are fictional and created for academic demonstration only.</span>
+    <button class="banner-close" id="bannerClose" aria-label="Close banner">
+      <i class="fas fa-times"></i>
+    </button>
   </div>
 
+  <!-- ============================================================
+       APP BODY
+       ============================================================ -->
   <div class="app-body">
 
     <!-- ============================================================
          SIDEBAR / DASHBOARD
          ============================================================ -->
     <aside class="sidebar" id="sidebar">
+      
+      <!-- Quick Stats Card -->
+      <div class="quick-stats">
+        <div class="stat-card stat-primary">
+          <div class="stat-icon"><i class="fas fa-map-pin"></i></div>
+          <div class="stat-content">
+            <span class="stat-number" id="totalSites">0</span>
+            <span class="stat-label">Total Sites</span>
+          </div>
+        </div>
+        <div class="stat-card stat-accent">
+          <div class="stat-icon"><i class="fas fa-circle" style="color: #e63946;"></i></div>
+          <div class="stat-content">
+            <span class="stat-number" id="activeCount">0</span>
+            <span class="stat-label">Active</span>
+          </div>
+        </div>
+        <div class="stat-card stat-warning">
+          <div class="stat-icon"><i class="fas fa-clock" style="color: #f4a261;"></i></div>
+          <div class="stat-content">
+            <span class="stat-number" id="noticeCount">0</span>
+            <span class="stat-label">Under Notice</span>
+          </div>
+        </div>
+        <div class="stat-card stat-muted">
+          <div class="stat-icon"><i class="fas fa-check" style="color: #6c757d;"></i></div>
+          <div class="stat-content">
+            <span class="stat-number" id="removedCount">0</span>
+            <span class="stat-label">Removed</span>
+          </div>
+        </div>
+      </div>
 
+      <!-- Category Breakdown -->
       <section class="panel">
-        <h2>Project Summary</h2>
+        <h2><i class="fas fa-tags"></i> Category Breakdown</h2>
+        <div id="categoryStats" class="category-stats">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Search -->
+      <section class="panel">
+        <h2><i class="fas fa-search"></i> Search</h2>
+        <div class="search-wrapper">
+          <i class="fas fa-search search-icon"></i>
+          <input type="text" id="searchInput" class="text-input" placeholder="Search by ID or name..." />
+          <button id="clearSearch" class="clear-search" aria-label="Clear search">
+            <i class="fas fa-times-circle"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- Filters -->
+      <section class="panel">
+        <h2><i class="fas fa-sliders-h"></i> Filters</h2>
+        
+        <div class="filter-group">
+          <label for="categoryFilter" class="field-label">
+            <i class="fas fa-tag"></i> Category
+          </label>
+          <select id="categoryFilter" class="select-input">
+            <option value="all">All Categories</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="statusFilter" class="field-label">
+            <i class="fas fa-flag"></i> Status
+          </label>
+          <select id="statusFilter" class="select-input">
+            <option value="all">All Statuses</option>
+          </select>
+        </div>
+
+        <button id="resetFilters" class="btn-secondary">
+          <i class="fas fa-undo-alt"></i> Reset Filters
+        </button>
+      </section>
+
+      <!-- Layer Controls -->
+      <section class="panel">
+        <h2><i class="fas fa-layer-group"></i> Layer Controls</h2>
+        <label class="toggle-row">
+          <input type="checkbox" id="toggleVendingPoints" checked>
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">Show vending points</span>
+        </label>
         <p class="panel-note">
-          This academic prototype visualises the spatial distribution of observed illegal/unauthorised
-          vending activity across Mutare using sample point data. No personal information about any
-          vendor is stored or displayed.
+          <i class="fas fa-info-circle"></i>
+          Use the layer control <i class="fas fa-cubes"></i> on the map to switch basemaps.
         </p>
       </section>
 
-      <section class="panel">
-        <h2>Dataset Statistics</h2>
-        <div class="stat-box">
-          <span class="stat-number" id="totalSites">0</span>
-          <span class="stat-label">Total Mapped Sites</span>
-        </div>
-        <div id="categoryStats" class="category-stats">
-          <!-- Populated dynamically by script.js -->
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2>Search</h2>
-        <label for="searchInput" class="field-label">Search by Site ID or Name</label>
-        <input type="text" id="searchInput" class="text-input" placeholder="e.g. MUT-004 or 'Sakubva'">
-      </section>
-
-      <section class="panel">
-        <h2>Filters</h2>
-
-        <label for="categoryFilter" class="field-label">Vending Category</label>
-        <select id="categoryFilter" class="select-input">
-          <option value="all">All Categories</option>
-        </select>
-
-        <label for="statusFilter" class="field-label">Status</label>
-        <select id="statusFilter" class="select-input">
-          <option value="all">All Statuses</option>
-        </select>
-
-        <button id="resetFilters" class="btn-secondary">Reset Filters</button>
-      </section>
-
-      <section class="panel">
-        <h2>Layer Controls</h2>
-        <label class="checkbox-row">
-          <input type="checkbox" id="toggleVendingPoints" checked>
-          Show vending site points
-        </label>
-        <p class="panel-note">Use the layer icon on the map (top right) to switch between basemaps.</p>
-      </section>
-
+      <!-- Legend -->
       <section class="panel legend-panel">
-        <h2>Legend</h2>
+        <h2><i class="fas fa-palette"></i> Legend</h2>
         <div class="legend-item">
-          <span class="legend-dot" style="background:#e63946;"></span> Active
+          <span class="legend-dot" style="background:#e63946;"></span>
+          <span>Active</span>
+          <span class="legend-badge">Operational</span>
         </div>
         <div class="legend-item">
-          <span class="legend-dot" style="background:#f4a261;"></span> Under Notice
+          <span class="legend-dot" style="background:#f4a261;"></span>
+          <span>Under Notice</span>
+          <span class="legend-badge warning">Pending</span>
         </div>
         <div class="legend-item">
-          <span class="legend-dot" style="background:#6c757d;"></span> Removed
+          <span class="legend-dot" style="background:#6c757d;"></span>
+          <span>Removed</span>
+          <span class="legend-badge muted">Resolved</span>
         </div>
       </section>
 
       <footer class="sidebar-footer">
-        Built with Leaflet.js &middot; OpenStreetMap &amp; Esri basemaps &middot; Sample data only
+        <i class="fas fa-code"></i> Built with Leaflet.js · 
+        <i class="fas fa-globe-africa"></i> OpenStreetMap &amp; Esri · 
+        <i class="fas fa-graduation-cap"></i> Academic sample
       </footer>
 
     </aside>
@@ -114,12 +191,14 @@
          ============================================================ -->
     <main class="map-wrap">
       <div id="map"></div>
-      <div id="resultsCount" class="results-count">Loading dataset&hellip;</div>
+      <div id="resultsCount" class="results-count">
+        <i class="fas fa-spinner fa-spin"></i> Loading dataset…
+      </div>
     </main>
 
   </div>
 
-  <!-- Leaflet core JS (loaded from public CDN) -->
+  <!-- Leaflet core JS -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 
   <!-- Application logic -->
